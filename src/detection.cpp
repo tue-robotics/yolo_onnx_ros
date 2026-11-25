@@ -12,7 +12,7 @@ namespace
 #if defined(YOLO_ONNX_ROS_TENSORRT_ENABLED) && YOLO_ONNX_ROS_TENSORRT_ENABLED
 std::vector<DL_RESULT> DetectTensorRT(YoloWrapper& wrapper, const cv::Mat& img)
 {
-    auto detections = wrapper.trtDetector->detect(img);
+    auto detections = wrapper.trtDetector->detect(img, wrapper.trtConfidenceThreshold);
     std::vector<DL_RESULT> res;
     res.reserve(detections.size());
     for (const auto& det : detections)
@@ -241,7 +241,8 @@ int ReadYaml(const std::filesystem::path& filename, std::unique_ptr<YOLO_V8>& p)
 }
 
 std::tuple<YoloWrapper, DL_INIT_PARAM> Initialize(const std::filesystem::path& model_filename,
-                                                  YOLO::Backend backend)
+                                                  YOLO::Backend backend,
+                                                  std::optional<float> confidence_threshold)
 {
     YoloWrapper wrapper;
     wrapper.backend = backend;
@@ -256,7 +257,7 @@ std::tuple<YoloWrapper, DL_INIT_PARAM> Initialize(const std::filesystem::path& m
         if (std::filesystem::exists(yaml_path))
             ReadYaml(yaml_path, wrapper.onnxDetector);
 
-        params.rectConfidenceThreshold = 0.1;
+        params.rectConfidenceThreshold = confidence_threshold.value_or(0.1f);
         params.iouThreshold = 0.5;
         params.modelPath = model_filename;
         params.imgSize = { 640, 640 };
@@ -268,6 +269,7 @@ std::tuple<YoloWrapper, DL_INIT_PARAM> Initialize(const std::filesystem::path& m
     }
     else if (backend == YOLO::Backend::kTensorRT)
     {
+        wrapper.trtConfidenceThreshold = confidence_threshold.value_or(0.4f);
         InitializeTensorRT(wrapper, model_filename);
     }
 

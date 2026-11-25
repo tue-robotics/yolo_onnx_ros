@@ -5,6 +5,7 @@
 
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -37,14 +38,20 @@ public:
     std::unique_ptr<yolos::det::YOLODetector> trtDetector;  ///< Active when backend == kTensorRT
 #endif
 
+    /// Minimum confidence of a TensorRT detection (the ONNX backend keeps its threshold in DL_INIT_PARAM)
+    float trtConfidenceThreshold = 0.4f;
+
     YoloWrapper() : backend(YOLO::Backend::kOnnx) {}
 };
 
 /// @brief Initialize a YOLO detector for the requested backend.
 /// Class names are loaded from coco.yaml (ONNX) or coco.names (TRT) when present
 /// in the model directory; if absent the wrapper's classes vector stays empty.
+/// @param confidence_threshold Minimum confidence of a detection; when not given, each backend keeps its default
+/// (ONNX 0.1, TensorRT 0.4).
 std::tuple<YoloWrapper, DL_INIT_PARAM> Initialize(const std::filesystem::path& model_filename,
-                                                   YOLO::Backend backend = YOLO::Backend::kOnnx);
+                                                   YOLO::Backend backend = YOLO::Backend::kOnnx,
+                                                   std::optional<float> confidence_threshold = std::nullopt);
 
 /// @brief Run YOLO detection. Returns DL_RESULT regardless of active backend.
 std::vector<DL_RESULT> Detector(YoloWrapper& wrapper, const cv::Mat& img);
